@@ -1,0 +1,53 @@
+name: Build Lazy Browser (Android)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "mobile/android/**"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build Fenix debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Check out Firefox source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Show runner capacity
+        run: |
+          df -h /
+          free -h
+          nproc
+
+      - name: Bootstrap Mozilla Android build environment
+        run: ./mach --no-interactive bootstrap --application-choice="GeckoView/Firefox for Android"
+
+      - name: Build GeckoView dependencies
+        run: ./mach build
+
+      - name: Build Lazy Browser APK
+        run: ./mach gradle fenix:assembleDebug
+
+      - name: Collect APK
+        shell: bash
+        run: |
+          mkdir -p release-apk
+          find . -type f -name "*.apk" -path "*fenix*outputs*apk*debug*" -print -exec cp {} release-apk/ \;
+          test -n "$(find release-apk -maxdepth 1 -name '*.apk' -print -quit)"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lazy-browser-android-debug
+          path: release-apk/*.apk
+          if-no-files-found: error
+          retention-days: 14
