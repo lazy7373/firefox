@@ -79,6 +79,19 @@ android {
         buildConfigField "boolean", "IS_BENCHMARK_BUILD", "false"
     }
 
+    // Optional signing configuration for the Lazy Browser distribution.
+    // The credentials are supplied only by the private Lazy-os release workflow.
+    if (project.hasProperty("LAZY_STORE_FILE")) {
+        signingConfigs {
+            lazyRelease {
+                storeFile file(project.property("LAZY_STORE_FILE"))
+                storePassword project.property("LAZY_STORE_PASSWORD")
+                keyAlias project.property("LAZY_KEY_ALIAS")
+                keyPassword project.property("LAZY_KEY_PASSWORD")
+            }
+        }
+    }
+
     def releaseTemplate = {
         // We allow disabling optimization by passing `-PdisableOptimization` to gradle. This is used
         // in automation for UI testing non-debug builds.
@@ -99,6 +112,10 @@ android {
 	    // Also skip during buildconfig linting, and skip if the `disableDebugSigning` Gradle property is set.
         if (!project.hasProperty("disableDebugSigning") && !gradle.hasProperty("localProperties.disableDebugSigning") && !gradle.mozconfig.substs.MOZ_AUTOMATION && System.getenv("MOZ_BUILD_CONFIG_LINT") != "1") {
             signingConfig = signingConfigs.debug
+        }
+
+        if (project.hasProperty("LAZY_STORE_FILE")) {
+            signingConfig = signingConfigs.lazyRelease
         }
 
         if (gradle.hasProperty("localProperties.debuggable") ||
@@ -153,7 +170,6 @@ android {
                     // fatal consequences. For example see:
                     //  - https://issuetracker.google.com/issues/36924841
                     //  - https://issuetracker.google.com/issues/36905922
-                    "sharedUserId": "org.mozilla.firefox.sharedID",
                     "deepLinkScheme": deepLinkSchemeValue,
             ])
         }
