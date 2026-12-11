@@ -22,6 +22,21 @@ jobs:
         with:
           fetch-depth: 1
 
+      # Reuse Mozilla's downloaded toolchains, GeckoView object directory,
+      # and Gradle dependencies on later runs. The cache key changes when
+      # the main Android/Gecko build configuration changes.
+      - name: Restore Android build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.mozbuild
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            obj-*
+          key: mozilla-android-${{ runner.os }}-${{ hashFiles('moz.configure', 'mobile/android/gradle.configure', 'mobile/android/gradle/libs.versions.toml', 'mobile/android/gradle/*.gradle') }}
+          restore-keys: |
+            mozilla-android-${{ runner.os }}-
+
       - name: Show runner capacity
         run: |
           df -h /
