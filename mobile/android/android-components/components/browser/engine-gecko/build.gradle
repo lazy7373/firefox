@@ -119,6 +119,15 @@ def computeArtifactId() {
 }
 
 def getGeckoViewDependency() {
+    // Lazy Browser can consume Mozilla's precompiled GeckoView Maven artifact.
+    // This avoids compiling Gecko's native C++/Rust components in the app workflow.
+    def lazyPrebuiltVersion = System.getenv("LAZY_PREBUILT_GECKOVIEW_VERSION")
+    if (lazyPrebuiltVersion) {
+        def lazyPrebuiltArtifact = System.getenv("LAZY_PREBUILT_GECKOVIEW_ARTIFACT") ?: "geckoview-nightly-omni"
+        rootProject.logger.lifecycle("Using precompiled GeckoView: ${lazyPrebuiltArtifact}:${lazyPrebuiltVersion}")
+        return "org.mozilla.geckoview:${lazyPrebuiltArtifact}:${lazyPrebuiltVersion}"
+    }
+
     // on try, relax geckoview version pin to allow for --use-existing-task
     // (MOZ_SOURCE_REPO names the push's repository even when the task clones
     // it from the git mirror, GECKO_HEAD_REPOSITORY then names the mirror)
