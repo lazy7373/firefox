@@ -46,7 +46,12 @@ if (gradle.ext.mozconfig.substs.MOZ_APPSERVICES_IN_TREE) {
 System.setProperty('android.home', gradle.mozconfig.substs.ANDROID_SDK_ROOT)
 
 include ':annotations', ':messaging_example', ':port_messaging_example'
-include ':geckoview'
+// Lazy Browser release builds use Mozilla's precompiled GeckoView Maven artifact.
+// Do not include the in-tree GeckoView project, which would trigger a full native build.
+def usePrebuiltGeckoView = System.getenv("LAZY_PREBUILT_GECKOVIEW_VERSION")
+if (!usePrebuiltGeckoView) {
+    include ':geckoview'
+}
 include ':android-components'
 
 project(':annotations').projectDir = new File("${gradle.mozconfig.topsrcdir}/mobile/android/annotations")
