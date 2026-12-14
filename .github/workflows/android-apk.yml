@@ -8,7 +8,7 @@ on:
       - ".github/workflows/android-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
@@ -59,10 +59,24 @@ jobs:
           find . -type f -name "*.apk" -path "*fenix*outputs*apk*debug*" -print -exec cp {} release-apk/ \;
           test -n "$(find release-apk -maxdepth 1 -name '*.apk' -print -quit)"
 
-      - name: Upload debug APK
+      - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: lazy-browser-android-debug
           path: release-apk/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish APK as GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: lazy-browser-build-${{ github.run_number }}
+          name: LAZY Browser build #${{ github.run_number }}
+          body: |
+            Automatically built LAZY Browser Android debug APK.
+            Package ID: com.cisco.wx2.android
+            This is a debug-signed APK for personal testing.
+          files: release-apk/*.apk
+          draft: false
+          prerelease: true
+          make_latest: false
