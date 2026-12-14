@@ -48,7 +48,7 @@ android {
             arg("room.schemaLocation", "$projectDir/schemas".toString())
         }
 
-        applicationId "com.cisco.wx2.android"
+        applicationId "com.lazynox.browser"
         minSdk config.minSdkVersion
         targetSdk config.targetSdkVersion
         versionCode 77
