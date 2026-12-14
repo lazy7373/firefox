@@ -1,0 +1,77 @@
+name: LAZY Browser - GeckoView APK
+
+on:
+  push:
+    branches:
+      - lazy-browser-geckoview
+    paths:
+      - "geckoview-browser/**"
+      - ".github/workflows/lazy-browser-geckoview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ARM64 GeckoView APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout only the clean browser project
+        uses: actions/checkout@v4
+        with:
+          ref: lazy-browser-geckoview
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            geckoview-browser
+          sparse-checkout-cone-mode: true
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Build debug APK
+        working-directory: geckoview-browser
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify package identity and Gecko engine
+        working-directory: geckoview-browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.cisco.wx2.android'"
+          unzip -Z1 "$APK" | grep -F "lib/arm64-v8a/libxul.so"
+          unzip -Z1 "$APK" | grep -F "lib/arm64-v8a/libmozglue.so"
+          sha256sum "$APK" | tee app/build/outputs/apk/debug/SHA256SUMS.txt
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lazy-browser-geckoview-arm64
+          path: |
+            geckoview-browser/app/build/outputs/apk/debug/app-debug.apk
+            geckoview-browser/app/build/outputs/apk/debug/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: lazy-browser-geckoview-build-${{ github.run_number }}
+          name: LAZY Browser GeckoView build ${{ github.run_number }}
+          files: |
+            geckoview-browser/app/build/outputs/apk/debug/app-debug.apk
+            geckoview-browser/app/build/outputs/apk/debug/SHA256SUMS.txt
+          generate_release_notes: false
