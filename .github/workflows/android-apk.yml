@@ -13,7 +13,7 @@ permissions:
 jobs:
   build-android:
     name: Build Fenix debug APK (ARM64 Artifact Mode)
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 240
 
     steps:
