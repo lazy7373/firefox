@@ -51,7 +51,7 @@ android {
         applicationId "com.cisco.wx2.android"
         minSdk config.minSdkVersion
         targetSdk config.targetSdkVersion
-        versionCode 77
+        versionCode 78
         versionName Config.generateDebugVersionName()
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
