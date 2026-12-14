@@ -23,8 +23,7 @@ jobs:
           fetch-depth: 1
 
       # Reuse Mozilla's downloaded toolchains, GeckoView object directory,
-      # and Gradle dependencies on later runs. The cache key changes when
-      # the main Android/Gecko build configuration changes.
+      # and Gradle dependencies on later runs.
       - name: Restore Android build cache
         uses: actions/cache@v4
         with:
@@ -43,6 +42,15 @@ jobs:
           free -h
           nproc
 
+      # Mozilla bootstrap can fail on a restored cache when unzip finds an
+      # existing NDK directory and waits for an interactive overwrite answer.
+      # Remove only the cached NDK archive/install so bootstrap extracts it cleanly.
+      - name: Clean stale cached Android NDK
+        shell: bash
+        run: |
+          rm -rf "$HOME/.mozbuild/mozboot/android-ndk-r30"
+          rm -f "$HOME/.mozbuild/mozboot/android-ndk-r30-linux.zip"
+
       - name: Bootstrap Mozilla Android build environment
         run: ./mach --no-interactive bootstrap --application-choice="GeckoView/Firefox for Android"
 
@@ -51,6 +59,26 @@ jobs:
 
       - name: Build Lazy Browser APK
         run: ./mach gradle fenix:assembleDebug
+
+      # Do not publish an APK if GeckoView's native runtime is absent.
+      - name: Verify ARM64 GeckoView runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t arm_apks < <(find . -type f -name "*.apk" -path "*fenix*outputs*apk*debug*" -print)
+          test "${#arm_apks[@]}" -gt 0
+          found=0
+          for apk in "${arm_apks[@]}"; do
+            if unzip -l "$apk" | grep -q 'lib/arm64-v8a/libxul.so' &&
+               unzip -l "$apk" | grep -q 'lib/arm64-v8a/libmozglue.so'; then
+              echo "Verified ARM64 GeckoView libraries in $apk"
+              found=1
+            fi
+          done
+          if [ "$found" -ne 1 ]; then
+            echo "::error::No Fenix debug APK contains both ARM64 GeckoView runtime libraries."
+            exit 1
+          fi
 
       - name: Collect APK
         shell: bash
