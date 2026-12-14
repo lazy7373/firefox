@@ -2,7 +2,6 @@ package com.cisco.wx2.android
 
 import android.net.Uri
 import android.os.Bundle
-import.view.inputmethod.EditorInfo
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +47,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val session = GeckoSession()
+        session.setContentDelegate(object : GeckoSession.ContentDelegate {})
         session.open(runtime)
         browserSession = session
         session.loadUri("https://duckduckgo.com")
