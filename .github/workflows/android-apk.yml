@@ -12,9 +12,9 @@ permissions:
 
 jobs:
   build-android:
-    name: Build Fenix debug APK
+    name: Build Fenix debug APK (ARM64 Artifact Mode)
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: 240
 
     steps:
       - name: Check out Firefox source
@@ -22,8 +22,8 @@ jobs:
         with:
           fetch-depth: 1
 
-      # Reuse Mozilla's downloaded toolchains, GeckoView object directory,
-      # and Gradle dependencies on later runs.
+      # Cache Mozilla's prebuilt native artifacts and Gradle dependencies.
+      # Artifact Mode avoids compiling Gecko's C++/Rust engine on every run.
       - name: Restore Android build cache
         uses: actions/cache@v4
         with:
@@ -31,10 +31,10 @@ jobs:
             ~/.mozbuild
             ~/.gradle/caches
             ~/.gradle/wrapper
-            obj-*
-          key: mozilla-android-${{ runner.os }}-${{ hashFiles('moz.configure', 'mobile/android/gradle.configure', 'mobile/android/gradle/libs.versions.toml', 'mobile/android/gradle/*.gradle') }}
+            objdir-frontend
+          key: mozilla-android-artifact-${{ runner.os }}-${{ hashFiles('moz.configure', 'mobile/android/gradle.configure', 'mobile/android/gradle/libs.versions.toml', 'mobile/android/gradle/*.gradle') }}
           restore-keys: |
-            mozilla-android-${{ runner.os }}-
+            mozilla-android-artifact-${{ runner.os }}-
 
       - name: Show runner capacity
         run: |
@@ -42,25 +42,31 @@ jobs:
           free -h
           nproc
 
-      # Mozilla bootstrap can fail on a restored cache when unzip finds an
-      # existing NDK directory and waits for an interactive overwrite answer.
-      # Remove only the cached NDK archive/install so bootstrap extracts it cleanly.
-      - name: Clean stale cached Android NDK
+      # Option 3 is Mozilla's official GeckoView/Firefox for Android Artifact
+      # Mode: use precompiled native components instead of compiling Gecko.
+      - name: Bootstrap Mozilla Android Artifact Mode
+        run: ./mach --no-interactive bootstrap --application-choice="GeckoView/Firefox for Android Artifact Mode"
+
+      # The tablet is ARM64. Set the Android target explicitly even though the
+      # GitHub Actions build host is x86_64.
+      - name: Configure ARM64 Android target
         shell: bash
         run: |
-          rm -rf "$HOME/.mozbuild/mozboot/android-ndk-r30"
-          rm -f "$HOME/.mozbuild/mozboot/android-ndk-r30-linux.zip"
+          set -euo pipefail
+          test -f mozconfig
+          grep -q -- '--enable-artifact-builds' mozconfig
+          if ! grep -q -- '--target=aarch64' mozconfig; then
+            printf '\n# Build for ARM64 Android devices.\nac_add_options --target=aarch64\n' >> mozconfig
+          fi
+          cat mozconfig
 
-      - name: Bootstrap Mozilla Android build environment
-        run: ./mach --no-interactive bootstrap --application-choice="GeckoView/Firefox for Android"
-
-      - name: Build GeckoView dependencies
+      - name: Fetch prebuilt GeckoView components and build Android sources
         run: ./mach build
 
-      - name: Build Lazy Browser APK
+      - name: Build LAZY Browser APK
         run: ./mach gradle fenix:assembleDebug
 
-      # Do not publish an APK if GeckoView's native runtime is absent.
+      # Never publish an APK unless its ARM64 Gecko runtime is present.
       - name: Verify ARM64 GeckoView runtime
         shell: bash
         run: |
@@ -84,7 +90,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p release-apk
-          find . -type f -name "*.apk" -path "*fenix*outputs*apk*debug*" -print -exec cp {} release-apk/ \;
+          find . -type f -name "*.apk" -path "*fenix*outputs*apk*debug*" -print -exec cp {} release-apk/ \\;
           test -n "$(find release-apk -maxdepth 1 -name '*.apk' -print -quit)"
 
       - name: Upload debug APK artifact
@@ -103,6 +109,8 @@ jobs:
           body: |
             Automatically built LAZY Browser Android debug APK.
             Package ID: com.cisco.wx2.android
+            GeckoView: Mozilla prebuilt Artifact Mode
+            Target: ARM64
             This is a debug-signed APK for personal testing.
           files: release-apk/*.apk
           draft: false
