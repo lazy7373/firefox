@@ -61,6 +61,8 @@ jobs:
           cat mozconfig
 
       - name: Fetch prebuilt GeckoView components and build Android sources
+        env:
+          MOZ_SOURCE_GIT_REPO: https://github.com/mozilla-firefox/firefox
         run: ./mach build
 
       - name: Build LAZY Browser APK
